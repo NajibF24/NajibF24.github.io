@@ -1,12 +1,12 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// base '/' assumes the repo is NajibF24/najibf24.github.io (user site).
-// For a project site (e.g. NajibF24/portfolio) set base: '/portfolio/'.
+// The 3D walkthrough in story/ is the home page; this profile site is served under /profile/.
 export default defineConfig({
   plugins: [react()],
-  base: '/',
+  base: '/profile/',
   build: {
+    outDir: 'dist/profile',
     target: 'es2020',
     chunkSizeWarningLimit: 900,
     rollupOptions: {

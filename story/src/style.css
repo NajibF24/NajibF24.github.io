@@ -1,0 +1,201 @@
+/* Direction (owner): light, professional, with the real tool logos. Palette follows the owner's interview deck:
+   ink navy for text, steel blue for structure, one molten-orange accent for what moves or is new; Cambria headings.
+   System fonts and bundled logos only, so the film works with no internet. */
+:root {
+  --page: #eef2f5;
+  --panel: #ffffff;
+  --line: #c3ced9;
+  --text: #14213d;
+  --muted: #4d5d6f;
+  --steel: #3d5a73;
+  --molten: #e8691f;      /* fills */
+  --molten-ink: #a2410c;  /* text on light: 5.9:1 on white */
+  --radius: 6px;
+  --head: Cambria, Georgia, "Times New Roman", serif;
+  --body: "Segoe UI", Calibri, system-ui, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 16px/1.5 var(--body);
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.4; }
+:focus-visible { outline: 2px solid var(--molten-ink); outline-offset: 3px; }
+
+.logo { display: inline-grid; width: 15px; height: 15px; flex: none; }
+.logo svg { width: 100%; height: 100%; fill: currentColor; }
+
+/* top */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); position: relative; z-index: 3; }
+.brand { margin: 0; font: 600 14px/1.2 var(--body); color: var(--muted); }
+.brand span { color: var(--text); margin-left: 10px; font-family: var(--head); font-size: 18px; }
+.ghost { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 14px; min-height: 44px; color: var(--text); }
+.ghost:hover { border-color: var(--steel); }
+.ghost:active { background: var(--page); }
+
+/* stage */
+main { position: relative; min-height: 0; }
+#stage { position: absolute; inset: 0; isolation: isolate; } /* keeps the 3D labels under the caption */
+#stage canvas { display: block; width: 100%; height: 100%; }
+#stage .labels { position: absolute; inset: 0; pointer-events: none; }
+.tag {
+  display: flex; align-items: center; gap: 6px;
+  font: 600 13px/1 var(--body);
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 5px 8px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.tag .logo { color: var(--steel); }
+.tag.on { opacity: 1; }
+.tag.hot { border-color: var(--molten); color: var(--molten-ink); }
+.tag.hot .logo { color: var(--molten-ink); }
+.tag.zone { background: transparent; border: 0; color: var(--muted); font-size: 12.5px; }
+
+#loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); z-index: 2; background: var(--page); }
+#loading[hidden] { display: none; }
+
+/* caption: the narration, one focal block per chapter */
+#caption {
+  position: absolute; left: 20px; bottom: 20px; z-index: 2;
+  width: min(480px, calc(100% - 40px));
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px 22px 20px;
+}
+.count { margin: 0 0 4px; font-size: 13px; color: var(--molten-ink); font-weight: 700; }
+#title { margin: 0 0 8px; font: 700 27px/1.15 var(--head); color: var(--text); }
+#body { margin: 0; font-size: 16.5px; line-height: 1.5; color: var(--text); max-width: 60ch; }
+/* the step list follows the film: reached steps are readable, the current one carries the accent */
+#steps { margin: 12px 0 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 5px; max-height: 38vh; overflow: auto; }
+#steps:empty { display: none; }
+#steps li { counter-increment: step; display: grid; grid-template-columns: 24px 1fr; gap: 8px; font-size: 14.5px; line-height: 1.35; color: #6b7a8c; }
+#steps li::before { content: counter(step); width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; background: var(--page); color: var(--muted); }
+#steps li.done { color: var(--text); }
+#steps li.done::before { background: var(--steel); color: #ffffff; }
+#steps li.now { color: var(--text); font-weight: 700; }
+#steps li.now::before { background: var(--molten); color: #1a0e04; }
+.tag.riding { background: var(--molten); border-color: var(--molten); color: #1a0e04; font-weight: 700; }
+.tools { margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.tools > span { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--steel); background: var(--page); border-radius: 4px; padding: 5px 8px; }
+.tools .logo { width: 14px; height: 14px; }
+.contact { margin: 12px 0 0; font-size: 15px; font-weight: 600; color: var(--molten-ink); overflow-wrap: anywhere; }
+.tools:empty, .contact:empty, .count:empty { display: none; }
+.primary {
+  margin-top: 16px; min-height: 48px; padding: 10px 22px;
+  background: var(--molten); color: #1a0e04; font-weight: 700;
+  border: 0; border-radius: var(--radius);
+}
+.primary:hover { background: #f47a33; }
+.primary:active { transform: translateY(1px); }
+.primary[hidden] { display: none; }
+body.intro #title { font-size: 38px; }
+
+/* bottom bar */
+.bar { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 18px; padding: 10px 20px 12px; border-top: 1px solid var(--line); background: var(--panel); position: relative; z-index: 3; }
+.controls { display: flex; gap: 6px; }
+.icon { width: 44px; height: 44px; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); }
+.icon svg { width: 20px; height: 20px; fill: currentColor; }
+.icon:hover { border-color: var(--steel); }
+.icon:active { background: var(--page); }
+.icon.main { background: var(--text); border-color: var(--text); color: #ffffff; }
+.icon.main:hover { background: var(--steel); border-color: var(--steel); }
+#chapters { display: flex; gap: 4px; min-width: 0; }
+#chapters button {
+  flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0 8px;
+  background: transparent; border: 0; text-align: left;
+  display: grid; align-content: center; gap: 6px;
+  color: var(--muted); font-size: 12.5px;
+}
+#chapters button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#chapters button i { display: block; height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; }
+#chapters button i b { display: block; height: 100%; width: 0; background: var(--steel); }
+#chapters button:hover { color: var(--text); }
+#chapters button:active i { background: var(--steel); }
+#chapters button[aria-current="true"] { color: var(--text); font-weight: 700; }
+#chapters button[aria-current="true"] i b { background: var(--molten); }
+.keys { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--muted); }
+
+/* text fallback when WebGL is missing */
+#fallback { position: absolute; inset: 0; overflow: auto; padding: 24px 20px 40px; max-width: 760px; }
+#fallback h2 { font: 700 22px/1.2 var(--head); margin: 28px 0 6px; }
+#fallback p { margin: 0 0 8px; color: var(--text); }
+#fallback ol { margin: 0 0 8px; padding-left: 22px; }
+#fallback .tools { display: block; color: var(--muted); }
+body.nowebgl #caption, body.nowebgl .bar, body.nowebgl #stage { display: none; }
+
+@media (max-width: 760px) {
+  .brand span { display: block; margin: 2px 0 0; }
+  #caption { left: 10px; right: 10px; bottom: 10px; width: auto; padding: 14px 16px; max-height: 56%; overflow: auto; }
+  #title { font-size: 21px; }
+  body.intro #title { font-size: 27px; }
+  #body { font-size: 15px; }
+  .bar { grid-template-columns: 1fr; padding: 8px 10px 10px; }
+  .controls { justify-content: center; }
+  #chapters button span { display: none; }
+  .keys { display: none; }
+  .tag { font-size: 11px; padding: 4px 6px; }
+}
+
+@media (max-height: 640px) and (min-width: 761px) {
+  #title { font-size: 21px; }
+  #body { font-size: 14.5px; }
+  #caption { padding: 12px 16px; }
+  .tools { margin-top: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tag { transition: none; }
+}
+
+/* Full-screen stage (owner's direction): the 3D world fills the window and the interface floats on top of it. */
+body { display: block; }
+main { position: fixed; inset: 0; }
+.top { position: fixed; top: 0; left: 0; right: 0; background: transparent; border: 0; padding: 14px 20px; pointer-events: none; }
+.top > * { pointer-events: auto; }
+.brand { background: rgba(255, 255, 255, 0.9); border: 1px solid var(--line); border-radius: var(--radius); padding: 9px 14px; }
+.bar { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255, 255, 255, 0.93); }
+#caption { top: 76px; bottom: auto; left: 20px; width: min(380px, calc(100% - 40px)); max-height: calc(100vh - 76px - 110px); overflow: auto; padding: 16px 18px; }
+#title { font-size: 23px; }
+#body { font-size: 15px; }
+#steps { max-height: none; }
+#steps li { font-size: 13.5px; }
+.tools { margin-top: 10px; }
+.tools > span { font-size: 12px; padding: 4px 7px; }
+body.intro #title { font-size: 32px; }
+.tag { font-size: 14px; padding: 6px 9px; }
+@media (max-width: 760px) {
+  #caption { top: auto; bottom: 96px; left: 10px; right: 10px; width: auto; max-height: 46vh; }
+  .brand { padding: 6px 10px; }
+  .tag { font-size: 11px; padding: 4px 6px; }
+}
+
+/* the guide's speech bubble: what he is explaining right now */
+.bubble { max-width: 300px; width: max-content; background: #ffffff; color: var(--text); border: 2px solid var(--text); border-radius: 12px; padding: 9px 13px; font: 600 14.5px/1.35 var(--body); opacity: 0; transition: opacity 0.25s ease; position: relative; }
+.bubble.on { opacity: 1; }
+.bubble::after { content: ""; position: absolute; left: 50%; bottom: -9px; width: 14px; height: 14px; background: #ffffff; border-right: 2px solid var(--text); border-bottom: 2px solid var(--text); transform: translateX(-50%) rotate(45deg); }
+@media (max-width: 760px) { .bubble { max-width: 210px; font-size: 12px; padding: 6px 9px; } }
+@media (prefers-reduced-motion: reduce) { .bubble { transition: none; } }
+
+/* header actions and contact links */
+.actions { display: flex; gap: 8px; }
+a.ghost { display: inline-flex; align-items: center; text-decoration: none; font-weight: 600; cursor: pointer; }
+a.ghost[hidden] { display: none; }
+.contact { display: grid; gap: 4px; }
+.contact a { color: var(--molten-ink); cursor: pointer; }
+.contact a:hover { color: var(--text); }
+.contact a:active { color: var(--steel); }

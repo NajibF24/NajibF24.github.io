@@ -39,6 +39,9 @@ export default function Hero() {
           <a className="btn btn-primary" href="#platform">
             See the platform
           </a>
+          <a className="btn" href="/">
+            Watch the 3D walkthrough
+          </a>
           <a className="btn" href={`mailto:${EMAIL}`}>
             Email me
           </a>

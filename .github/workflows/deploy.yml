@@ -24,7 +24,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run build
+      - run: npm run build # profile site -> dist/profile
+      - name: Build the 3D walkthrough as the home page
+        working-directory: story
+        env:
+          VITE_PUBLIC: "1"
+        run: |
+          npm ci
+          npx vite build
+          cp dist/index.html ../dist/index.html
+          cp ../public/favicon.svg ../dist/favicon.svg
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

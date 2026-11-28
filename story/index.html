@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Muhammad Najib Fauzan, DevSecOps and platform engineer. A 3D walkthrough of the platform he runs: pipeline, GitOps, secrets, databases, disaster recovery and SIEM." />
+    <meta name="theme-color" content="#eef2f5" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Muhammad Najib Fauzan · DevSecOps platform walkthrough</title>
+  </head>
+  <body>
+    <header class="top">
+      <h1 class="brand">Platform walkthrough <span>Muhammad Najib Fauzan</span></h1>
+      <div class="actions">
+        <a id="profile" class="ghost" href="/profile/" hidden></a>
+        <button id="lang" class="ghost" type="button"></button>
+      </div>
+    </header>
+
+    <main>
+      <div id="stage" aria-hidden="true"></div>
+
+      <div id="loading" role="status"></div>
+
+      <section id="caption" aria-live="polite">
+        <p id="count" class="count"></p>
+        <h2 id="title"></h2>
+        <p id="body"></p>
+        <ol id="steps"></ol>
+        <p id="tools" class="tools"></p>
+        <p id="contact" class="contact"></p>
+        <button id="start" class="primary" type="button"></button>
+      </section>
+
+      <section id="fallback" hidden></section>
+    </main>
+
+    <footer class="bar">
+      <div class="controls">
+        <button id="prev" class="icon" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z" /></svg></button>
+        <button id="play" class="icon main" type="button"><svg id="playIcon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v16l13-8z" /></svg></button>
+        <button id="next" class="icon" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z" /></svg></button>
+      </div>
+      <nav id="chapters" aria-label="Chapters"></nav>
+      <p id="keys" class="keys"></p>
+    </footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
