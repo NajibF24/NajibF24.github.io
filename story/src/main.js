@@ -4,6 +4,8 @@
 import * as THREE from "three";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 import { SVGLoader } from "three/addons/loaders/SVGLoader.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import guideModel from "./models/Xbot.glb?url";
 import { UI, LABELS, CHAPTERS } from "./content.js";
 import "./style.css";
 
@@ -31,6 +33,7 @@ const CONTACT = [["najibfauzan88@gmail.com", "mailto:najibfauzan88@gmail.com"], 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const state = { ch: 0, t: 0, playing: false, lang: "en", started: false };
 window.storyState = state; // lets a test or the console jump to an exact moment
+window.storyDebug = () => ({ camera, app }); // for the on-screen check in tests
 
 // Light scene (owner's direction): pale floor, steel-blue structure, brand-coloured logos, molten orange for whatever moves or is new.
 const INK = 0xeef2f5, STEEL = 0x3d5a73, SOFT = 0x6d8aa5, PALE = 0xffffff, MOLTEN = 0xe8691f, NEWVER = 0xf2a15f, OLDVER = 0x9db2c6, IDLE = 0xcfd8e0;
@@ -40,6 +43,16 @@ const seg = (t, a, b) => clamp01((t - a) / (b - a));
 const ease = (x) => x * x * (3 - 2 * x);
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const PIPE_Y = 0.95;
+// Critically damped spring (the SmoothDamp idea): eases in and out and never jumps when its target changes,
+// which is what makes camera cuts and the guide's walk feel smooth. `vel` is carried between frames.
+const _c = new THREE.Vector3(), _t = new THREE.Vector3();
+function damp(cur, target, vel, smooth, dt) {
+  const o = 2 / smooth, x = o * dt, e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  _c.copy(cur).sub(target);
+  _t.copy(vel).addScaledVector(_c, o).multiplyScalar(dt);
+  vel.addScaledVector(_t, -o).multiplyScalar(e);
+  cur.copy(target).add(_c.add(_t).multiplyScalar(e));
+}
 
 // ---------------------------------------------------------------- scene
 let renderer, labelRenderer;
@@ -52,7 +65,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(-18, 42, 26);
 sun.target.position.set(4, 0, 3);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(1536, 1536);
 Object.assign(sun.shadow.camera, { left: -44, right: 44, top: 34, bottom: -34, near: 1, far: 140 });
 sun.shadow.bias = -0.0006;
 scene.add(sun, sun.target);
@@ -349,9 +362,12 @@ function buildMovers() {
   }
 }
 // The guide: the presenter inside the scene. He walks to the part being explained and his speech bubble says the current step.
-const guide = { group: new THREE.Group(), pos: V(-16, 0, 4), want: V(-16, 0, 4), legs: [], arm: null, bubble: null, phase: 0 };
+const guide = { group: new THREE.Group(), pos: V(-16, 0, 4), want: V(-16, 0, 4), legs: [], arm: null, bubble: null, phase: 0, vel: V(0, 0, 0), simple: null, mixer: null };
 function buildGuide() {
-  const g = guide.group, mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 });
+  const g = new THREE.Group(); // the simple figure
+  guide.simple = g;
+  guide.group.add(g);
+  const mat = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.6 });
   const part = (geo, c, x, y, z) => { const mesh = new THREE.Mesh(geo, mat(c)); mesh.position.set(x, y, z); mesh.castShadow = true; g.add(mesh); return mesh; };
   for (const x of [-0.2, 0.2]) {
     const hip = new THREE.Group();
@@ -377,20 +393,45 @@ function buildGuide() {
   const b = new CSS2DObject(el);
   b.position.set(0, 3.25, 0);
   b.center.set(0.5, 1);
-  g.add(b);
-  scene.add(g);
+  guide.group.add(b);
+  scene.add(guide.group);
+  new GLTFLoader().load(guideModel, (gltf) => {
+    const model = gltf.scene;
+    model.scale.setScalar(1.45);
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      o.castShadow = true;
+      o.frustumCulled = false; // skinned bounds are wrong while animating
+      o.material = new THREE.MeshStandardMaterial({ color: /Joints/.test(o.material.name) ? 0x14213d : STEEL, roughness: 0.55, metalness: 0.1 });
+    });
+    guide.mixer = new THREE.AnimationMixer(model);
+    const clip = (name) => guide.mixer.clipAction(THREE.AnimationClip.findByName(gltf.animations, name));
+    guide.idle = clip("idle"); guide.walk = clip("walk");
+    guide.idle.play(); guide.walk.play(); guide.walk.setEffectiveWeight(0);
+    guide.simple.visible = false;
+    guide.group.add(model);
+  }, undefined, (err) => console.warn("guide model unavailable, keeping the simple figure:", err));
 }
 let sayNow = "";
 function updateGuide(dt, time, focus) {
   // stand a little in front of the thing in focus, on the side away from the caption
   guide.want.set(focus.x + 1.7, 0, focus.z + 2.6);
   const before = guide.pos.clone();
-  guide.pos.lerp(guide.want, reduced ? 1 : 1 - Math.exp(-dt * 2.2));
-  const moved = guide.pos.distanceTo(before), walking = moved > 0.004;
+  if (reduced || guide.pos.distanceTo(guide.want) > 15) { guide.pos.copy(guide.want); guide.vel.set(0, 0, 0); }
+  else damp(guide.pos, guide.want, guide.vel, 0.55, dt);
+  const moved = guide.pos.distanceTo(before), walking = moved / Math.max(dt, 0.001) > 0.5;
   guide.phase += moved * 4.2;
   guide.group.position.set(guide.pos.x, walking ? Math.abs(Math.sin(guide.phase)) * 0.07 : 0, guide.pos.z);
   const swing = walking ? Math.sin(guide.phase) * 0.6 : 0;
   guide.legs[0].rotation.x = swing; guide.legs[1].rotation.x = -swing;
+  if (guide.mixer) { // blend idle and walk by how fast he is moving
+    const speed = moved / Math.max(dt, 0.001);
+    guide.blend = (guide.blend || 0) + ((walking ? 1 : 0) - (guide.blend || 0)) * Math.min(1, dt * 7);
+    guide.walk.setEffectiveWeight(guide.blend); guide.idle.setEffectiveWeight(1 - guide.blend);
+    guide.walk.timeScale = Math.min(1.6, Math.max(0.6, speed / 2.4));
+    guide.mixer.update(reduced ? 0 : dt);
+    guide.group.position.y = 0;
+  }
   // face the way he walks; when standing, turn to the thing he is explaining and point at it
   const faceTo = walking ? guide.want : focus;
   const want = Math.atan2(faceTo.x - guide.pos.x, faceTo.z - guide.pos.z);
@@ -449,24 +490,34 @@ function hop(stops, hold, t) {
   if (i === stops.length - 1) return { pos: here, i };
   return { pos: here.lerp(at(stops[i + 1][0]), ease(seg(t, stops[i][1] + hold, stops[i + 1][1]))), i };
 }
-const followApp = (dx, h, dz) => () => [app.position.x * 0.8 + dx, h, app.position.z * 0.6 + dz, app.position.x * 0.8 + dx, 1, app.position.z * 0.6];
+const followApp = (dx, h, dz) => () => [app.position.x + dx, h, app.position.z + dz, app.position.x + dx, 1, app.position.z];
 function showApp(pos, t, tag) { app.visible = true; app.position.copy(pos); appTag = tag; }
 function appLoop(time) { app.visible = true; app.position.copy(pointOn(ROUTES.pipe, (time * 0.07) % 1)); }
 
 const SCRIPT = {
   intro: { cam: [-11, 7, 14], look: [-13.5, 1.8, 1], orbit: 0.04, on: ALL, quiet: QUIET, names: { smoke: "pipeline" }, roads: ["pipe"], run(t, time) { appLoop(time); } },
 
-  overview: { cam: [4, 46, 50], look: [4.5, 0, 3.5],
-    shots: [{ at: 0.05, cam: [-6, 13, 19], look: [-6, 1, 0] }, { at: 0.25, cam: [13, 15, 21], look: [11, 1, 0] }, { at: 0.45, cam: [1, 11, 25], look: [1, 1, 11.5] }, { at: 0.62, cam: [25, 15, 25], look: [25, 1, 3] }, { at: 0.78, cam: [-15, 12, 27], look: [-15, 1, 11] }], on: ALL, quiet: QUIET, names: { smoke: "pipeline" }, roads: ["pipe"], run(t, time) {
-    const groups = [PIPE, ["development", "staging", "production", "terraform", "vault"], ["leader", "standby", "sqlserver", "nas"], ["eks", "ecr", "ec2", "aws"], SIEM];
-    const times = [0.05, 0.25, 0.45, 0.62, 0.78];
-    groups.forEach((g, k) => g.forEach((n) => { stations[n].on = t >= times[k]; stations[n].hot = t >= times[k] && (k === 4 || t < times[k + 1]) && !QUIET.includes(n); }));
-    stations.onprem.on = true;
-    appLoop(time);
-  } },
+  overview: { cam: [4, 46, 50], look: [4.5, 0, 3.5], on: ALL, quiet: QUIET, names: { smoke: "pipeline" }, roads: ["pipe"],
+    shots: [{ at: 0.02, cam: [-8, 11, 17], look: [-8, 1, 0] }, { at: 0.13, cam: [4.5, 9, 13], look: [4.5, 1.5, 0] }, { at: 0.24, cam: [14, 16, 22], look: [12, 1, 0] },
+      { at: 0.35, cam: [-9, 8, 2], look: [-9, 2, -9] }, { at: 0.46, cam: [3, 8, 2], look: [3, 1.8, -9] }, { at: 0.57, cam: [1, 11, 25], look: [1, 1, 11.5] },
+      { at: 0.68, cam: [25, 15, 25], look: [25, 1, 3] }, { at: 0.79, cam: [-15, 12, 27], look: [-15, 1, 11] }, { at: 0.9, cam: [4, 46, 50], look: [4.5, 0, 3.5] }],
+    run(t, time) {
+      const parts = [["dev", "test", "scan", "smoke", "build", "harbor"], ["values", "argo"], ["development", "staging", "production"], ["terraform"], ["vault"],
+        ["leader", "standby", "sqlserver", "nas"], ["eks", "ecr", "ec2", "aws"], SIEM, []];
+      const times = [0.02, 0.13, 0.24, 0.35, 0.46, 0.57, 0.68, 0.79, 0.9];
+      let now = -1;
+      times.forEach((a, k) => { if (t >= a) now = k; });
+      // the part being explained is in full colour and marked; parts already covered stay lit, the rest wait in grey
+      parts.forEach((g, k) => g.forEach((n) => { stations[n].on = k <= now; stations[n].hot = k === now && n !== "aws"; }));
+      if (now === 8) for (const n of ALL) stations[n].on = true;
+      stations.onprem.on = true;
+      this.quiet = now === 8 ? ALL : QUIET.filter((n) => !(parts[now] || []).includes(n));
+      appLoop(time);
+    } },
 
   onboard: { cam: [-7, 22, 17], look: [-3.5, 0, -2],
-    shots: [{ at: 0, cam: [-9, 7, 0.5], look: [-9, 2.5, -9] }, { at: 0.2, cam: [-6, 21, 16], look: [-3.5, 0, -2] }], on: ["terraform", "test", "scan", "harbor", "vault", "leader", "dev"], roads: [],
+    shots: [{ at: 0, cam: [-9, 7, 0.5], look: [-9, 2.5, -9] }, { at: 0.2, cam: [-10, 17, 13], look: [-10, 0, -4] }, { at: 0.5, cam: [-4.5, 18, 13], look: [-4.5, 0, -4] },
+      { at: 0.64, cam: [-3, 16, 8], look: [-3, 0, -8] }, { at: 0.77, cam: [-3.5, 27, 25], look: [-3.5, 0, 1.5] }, { at: 0.9, cam: [1, 10, 21], look: [1.5, 1.5, 10] }], on: ["terraform", "test", "scan", "harbor", "vault", "leader", "dev"], roads: [],
     names: { test: "gitlabProject", scan: "sonarProject", leader: "database" },
     run(t) {
       const st = stations.terraform, d = ease(seg(t, 0.02, 0.16));
@@ -484,7 +535,7 @@ const SCRIPT = {
     } },
 
   // One push, followed all the way: developer -> gates -> registry -> Git -> ArgoCD -> development cluster.
-  push: { on: [...PIPE, "development"], roads: ["pipe", "toDev"], follow: followApp(0, 8.5, 14),
+  push: { on: [...PIPE, "development"], roads: ["pipe", "toDev"], follow: followApp(0, 9, 15),
     run(t) {
       const stops = [["dev", 0], ["test", 0.1], ["scan", 0.22], ["smoke", 0.34], ["build", 0.46], ["harbor", 0.58], ["values", 0.68], ["argo", 0.77], ["development", 0.87]];
       const { pos, i } = hop(stops, 0.045, t);
@@ -496,7 +547,7 @@ const SCRIPT = {
     } },
 
   // The same route twice more: staging, then main with an approval before production.
-  promote: { on: [...PIPE, "staging", "production", "approval", "eks", "aws"], roads: ["pipe", "toStg", "toProd"], follow: followApp(0.5, 11, 16),
+  promote: { on: [...PIPE, "staging", "production", "approval", "eks", "aws"], roads: ["pipe", "toStg", "toProd"], follow: followApp(0, 11, 17),
     run(t) {
       const S = stations;
       if (t < 0.4) {
@@ -520,7 +571,7 @@ const SCRIPT = {
     } },
 
   secrets: { cam: [9, 21, 13], look: [9.5, 0, -2],
-    shots: [{ at: 0, cam: [3, 9, 0], look: [3, 1.5, -9] }, { at: 0.2, cam: [9, 21, 13], look: [9.5, 0, -2] }, { at: 0.6, cam: [-8, 10, 15], look: [-8, 1, 0] }, { at: 0.9, cam: [12, 11, 19], look: [12, 1, 7] }], on: ["vault", "development", "staging", "production", "harbor", "dev"], roads: ["secrets", "pipe"],
+    shots: [{ at: 0, cam: [3, 9, 0], look: [3, 1.5, -9] }, { at: 0.2, cam: [9, 21, 13], look: [9.5, 0, -2] }, { at: 0.6, cam: [-13, 10, 15], look: [-13, 1, 0], follow: followApp(0, 10, 16) }, { at: 0.93, cam: [12, 11, 19], look: [12, 1, 7] }], on: ["vault", "development", "staging", "production", "harbor", "dev"], roads: ["secrets", "pipe"],
     run(t, time) {
       flashAt("vault", t, 0.03, 0.08);
       stations.vault.hot = t < 0.2;
@@ -619,11 +670,12 @@ function applyChapter(time) {
 }
 
 // ---------------------------------------------------------------- frame
-const camPos = V(0, 30, 40), camLook = V(6, 0, 3), wantPos = V(), wantLook = V();
+const camPos = V(0, 30, 40), camLook = V(6, 0, 3), wantPos = V(), wantLook = V(), camVel = V(0, 0, 0), lookVel = V(0, 0, 0);
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (now - last) / 1000);
+  const dt = Math.min(0.066, (now - last) / 1000);
+  tuneQuality(dt);
   last = now;
   const time = now / 1000;
   if (state.playing) {
@@ -642,18 +694,20 @@ function frame(now) {
   if (tagKey !== lastTag) { lastTag = tagKey; appTagEl.textContent = tagKey ? LABELS[state.lang][appTag] : ""; appTagEl.classList.toggle("on", !!tagKey); }
 
   // camera
+  let following = !!sc.follow;
   if (sc.follow) { const f = sc.follow(); wantPos.set(f[0], f[1], f[2]); wantLook.set(f[3], f[4], f[5]); }
   else {
     let shot = sc;
     if (sc.shots) { const tt = clamp01(state.t / CHAPTERS[state.ch].seconds); for (const s of sc.shots) if (tt >= s.at) shot = s; }
-    wantPos.set(...shot.cam); wantLook.set(...shot.look);
+    if (shot.follow && app.visible) { const f = shot.follow(); wantPos.set(f[0], f[1], f[2]); wantLook.set(f[3], f[4], f[5]); following = true; }
+    else { wantPos.set(...shot.cam); wantLook.set(...shot.look); }
     if (sc.orbit && !reduced) { const a = Math.sin(time * sc.orbit * 2) * 0.35; wantPos.sub(wantLook).applyAxisAngle(V(0, 1, 0), a).add(wantLook); }
   }
-  updateGuide(dt, time, sc.follow && app.visible ? app.position : wantLook);
+  updateGuide(dt, time, following && app.visible ? app.position : wantLook);
   const narrow = camera.aspect < 1 ? 1.75 : camera.aspect < 1.5 ? 1.25 : 1; // pull back on tall or narrow screens so the scene still fits
   wantPos.sub(wantLook).multiplyScalar(narrow).add(wantLook);
-  const k = reduced ? 1 : 1 - Math.exp(-dt * 2.4);
-  camPos.lerp(wantPos, k); camLook.lerp(wantLook, k);
+  if (reduced) { camPos.copy(wantPos); camLook.copy(wantLook); }
+  else { const smooth = following ? 0.45 : 0.9; damp(camPos, wantPos, camVel, smooth, dt); damp(camLook, wantLook, lookVel, smooth * 0.85, dt); }
   camera.position.copy(camPos); camera.lookAt(camLook);
   for (const f of facers) { f.getWorldPosition(wantPos); f.rotation.y = Math.atan2(camPos.x - wantPos.x, camPos.z - wantPos.z); }
 
@@ -736,7 +790,22 @@ function renderText() {
   });
   lastNames = ""; lastStep = ""; lastTag = "-";
 }
+// If the machine cannot hold a steady frame rate, give up sharpness first and shadows second; smooth motion matters more.
+let slowFrames = 0, frames = 0, quality = 2;
+function tuneQuality(dt) {
+  if (++frames < 90 || quality === 0) return; // let the page settle before judging
+  slowFrames = dt > 1 / 38 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+  if (slowFrames < 45) return;
+  slowFrames = 0;
+  quality--;
+  if (quality === 1) { renderer.setPixelRatio(1); resize(); }
+  else { sun.castShadow = false; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }
+}
+let lastBar = "";
 function updateProgress() {
+  const bar = state.ch + ":" + Math.round(clamp01(state.t / CHAPTERS[state.ch].seconds) * 300);
+  if (bar === lastBar) return;
+  lastBar = bar;
   [...$("chapters").children].forEach((b, i) => {
     const p = i < state.ch ? 1 : i > state.ch ? 0 : clamp01(state.t / CHAPTERS[i].seconds);
     b.lastChild.firstChild.style.width = `${p * 100}%`;
@@ -813,9 +882,9 @@ function textFallback() {
 $("loading").textContent = UI.en.loading;
 try {
   renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   $("stage").append(renderer.domElement);
   labelRenderer = new CSS2DRenderer();
   labelRenderer.domElement.className = "labels";

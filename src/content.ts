@@ -12,7 +12,7 @@ export const person = {
   headline: 'DevSecOps / Platform Engineer',
   location: 'Jakarta, Indonesia',
   tagline:
-    'I build the platform under ~45 production apps: one pipeline that scans everything, GitOps that never drifts, secrets nobody copies by hand, and backups that have actually been restored.',
+    'I build the platform under ~45 production apps: one pipeline that scans everything, GitOps that never drifts, secrets nobody copies by hand, and a disaster-recovery site that has been through a real drill.',
   availability: 'Open to senior DevOps, platform and cloud-security roles in Jakarta or remote.',
 };
 
@@ -37,7 +37,7 @@ export const stack = [
 export const about = {
   paragraphs: [
     'Three years in, I am the sole DevSecOps and platform engineer at PT Garuda Yamato Steel, a steel manufacturer running about 45 internal applications across dev, staging, production and an AWS disaster-recovery cluster.',
-    'I built the company-wide platform from the ground up: a shared GitLab CI template with secret, dependency, container and DAST scanning; ArgoCD and Helm GitOps across four Kubernetes clusters; Terraform onboarding that turns twelve manual steps into one merge request; OpenBao secrets with External Secrets Operator; an Elastic SIEM; and verified backup and DR for Kubernetes, PostgreSQL and SQL Server.',
+    'I built the company-wide DevSecOps platform: a shared GitLab CI template with secret, dependency, container and DAST scanning; ArgoCD and Helm GitOps across four Kubernetes clusters; Terraform onboarding that turns twelve manual steps into one merge request; OpenBao secrets with External Secrets Operator; an Elastic SIEM; and backups plus a pilot-light DR on AWS for Kubernetes, PostgreSQL and SQL Server, tested with a DR drill.',
     'My rule of thumb: secure defaults over gates that slow developers down, automate anything done twice, and treat every incident as a reason to write a guard.',
   ],
   facts: [
@@ -77,7 +77,7 @@ export const platform = {
       name: 'Harbor',
       icon: 'harbor',
       tools: 'Scan-on-push, ECR mirror',
-      summary: 'Scan-on-push, images pinned by digest, weekly base-image rebuilds with 10-minute auto-rollback.',
+      summary: 'Scan-on-push, images pinned by digest, weekly production patch rebuilds with an HTTP check before and after and automatic rollback.',
       gates: ['Trivy image scan', 'Critical CVE policy'],
     },
     {
@@ -138,8 +138,8 @@ export const platform = {
         name: 'Backup & DR',
         icon: 'etcd',
         feeds: ['clusters'],
-        summary: 'Encrypted etcd and secret snapshots, pgBackRest plus daily pg_dump for PostgreSQL, SQL Agent jobs for SQL Server, all landing on a QNAP NAS; restores proven in DR drills.',
-        points: ['Encrypted etcd snapshots', 'pgBackRest + pg_dump', 'QNAP NAS, DR drills'],
+        summary: 'Encrypted etcd and secret snapshots, pgBackRest plus daily pg_dump for PostgreSQL, SQL Agent jobs for SQL Server, all landing on a QNAP NAS. etcd backups are decrypt-tested and SQL Server has been restored to a clone; the PostgreSQL restore drill is planned.',
+        points: ['Encrypted etcd snapshots', 'pgBackRest + pg_dump', 'QNAP NAS, DR drill'],
       },
       {
         id: 'secdash',
@@ -168,13 +168,13 @@ export const experience = [
     summary: 'Sole DevSecOps and platform engineer for ~45 internal applications across dev, staging, production and AWS DR.',
     highlights: [
       'Built the shared GitLab CI template used by 49 repositories: Gitleaks, Trivy, SonarQube custom gate, OWASP ZAP, Harbor scan-on-push and a smoke-test gate that fails only on boot, health or information-leak issues.',
-      'Replaced 487 hand-written ArgoCD Applications with ApplicationSets across dev, staging, production and DR with zero spec drift; one shared Helm chart with probes, HPA and PDB.',
+      'Replaced 487 hand-written ArgoCD Applications with ApplicationSets across dev, staging, production and DR with zero spec drift; one shared Helm chart with probes, HPA and DR replicas-0 support.',
       'Terraform and Node generators onboard an app from one catalog file: GitLab, Harbor, SonarQube, PostgreSQL, OpenBao, NFS, Dockerfiles, Helm values and ArgoCD, down from ~12 manual steps.',
       'Deployed OpenBao (Raft, LDAPS, audit log, Kubernetes auth per cluster) with External Secrets Operator; nightly encrypted snapshots with tested restore.',
-      'Dependency-CVE bot: 42 fixable critical CVEs across 76 production images, auto-merged patch fixes, weekly digest-pinned base-image rebuilds with 10-minute auto-rollback.',
-      'Elastic SIEM: detection rules from 4 to 85, 11 dashboards as code, Shuffle SOAR triage; detected and escalated an M365 account compromise.',
-      'Recovered a production etcd outage without a restart, then expanded the control plane from 1 to 3 masters; fixed PostgreSQL backups that had silently failed for months.',
-      'Migrated 15 SQL Server databases (594 tables, 72 stored procedures) to PostgreSQL with a parallel sync tool.',
+      'Dependency-CVE bot: 42 fixable critical CVEs across 76 production images; it opens lock-file merge requests and auto-merges patch-level fixes when the pipeline is green, plus weekly production patch rebuilds with an HTTP check and automatic rollback.',
+      'Elastic SIEM: detection rules from 4 to 85 (28 custom), 14 dashboards as code, Shuffle SOAR triage; detected and escalated Microsoft 365 account compromises.',
+      'Recovered a production etcd outage without a restart, then expanded the control plane from 1 to 3 masters; fixed PostgreSQL backups that had silently failed for months (restore drill planned).',
+      'Synced 15 SQL Server databases (594 tables) into PostgreSQL with a parallel sync tool and ported 72 stored-procedure objects to PL/pgSQL; application cutover is the next phase.',
     ],
   },
   {
@@ -221,30 +221,30 @@ export const projects = [
   {
     name: 'Elastic SIEM, SOAR and SIEM portal',
     year: '2026',
-    summary: '85 detection rules, DC, DNS, DHCP and SQL audit sources, 11 dashboards as code and Shuffle SOAR triage. A Fastify and React portal with LDAP login, case SLA (MTTA/MTTR) and a catalog-restricted LLM assistant.',
+    summary: '85 detection rules, DC, DNS, DHCP and SQL audit sources, 14 dashboards as code and Shuffle SOAR triage. A Fastify and React portal (in development) with LDAP login, case SLA (MTTA/MTTR) and a catalog-restricted LLM assistant.',
     tags: ['Elastic', 'Shuffle SOAR', 'Fastify', 'LLM'],
     metric: { value: '85', label: 'detection rules' },
   },
   {
     name: 'AWS pilot-light disaster recovery',
     year: '2026',
-    summary: 'EKS Auto Mode spoke under on-prem ArgoCD, Harbor to ECR replication, generated DR values for 79 apps, and a DR drill with PostgreSQL restore and SQL Server reconciliation.',
+    summary: 'EKS Auto Mode spoke under on-prem ArgoCD, Harbor to ECR replication, 79 apps defined in DR, and a DR drill that found stalled DMS replication and restored 321 of 322 tables with pg_dump and pg_restore.',
     tags: ['AWS EKS', 'ArgoCD', 'ECR', 'DR drill'],
     metric: { value: '79', label: 'apps in DR' },
   },
   {
     name: 'SQL Server to PostgreSQL migration',
     year: '2026',
-    summary: '15 databases, 594 tables and 72 stored procedures moved with a parallel sync tool (retries, adaptive batching) and PL/pgSQL ports of SQL Agent jobs.',
+    summary: '15 databases and 594 tables synced into PostgreSQL with a parallel sync tool (retries, adaptive batching); 72 stored-procedure objects ported to PL/pgSQL. Application cutover is the next phase.',
     tags: ['PostgreSQL', 'SQL Server', 'PL/pgSQL', 'Python'],
-    metric: { value: '594', label: 'tables migrated' },
+    metric: { value: '594', label: 'tables synced' },
   },
   {
     name: 'Automated database backup system',
     year: '2025 – 2026',
-    summary: 'pgBackRest plus daily pg_dump for PostgreSQL, SQL Agent backup jobs for SQL Server, etcd and secrets backups to NAS, and restore validation.',
+    summary: 'pgBackRest plus daily pg_dump for PostgreSQL, encrypted etcd and secrets backups of the production cluster to NAS (decrypt tested), and SQL Server clone restore from existing backup chains.',
     tags: ['pgBackRest', 'SQL Agent', 'etcd', 'NAS'],
-    metric: { value: 'daily', label: 'verified backups' },
+    metric: { value: 'daily', label: 'backups to NAS' },
   },
   {
     name: 'IoT digital caliper integration',

@@ -38,13 +38,27 @@ export const CHAPTERS = [
     en: { title: "Muhammad Najib Fauzan", say: "Hi, I am Najib. Let me walk you through the platform I run.", body: "DevSecOps and platform engineer. This is the platform I build and run: how an application goes from a new idea to production, how it is kept secure, and how it survives a failure." },
     id: { title: "Muhammad Najib Fauzan", say: "Halo, saya Najib. Mari saya tunjukkan platform yang saya pegang.", body: "DevSecOps dan platform engineer. Ini platform yang saya bangun dan jalankan: bagaimana aplikasi berjalan dari ide baru sampai production, bagaimana ia dijaga keamanannya, dan bagaimana ia bertahan saat terjadi gangguan." } },
 
-  { key: "overview", seconds: 16, tools: "GitLab CI · Harbor · ArgoCD · Kubernetes · Terraform · OpenBao · PostgreSQL · SQL Server · Elastic SIEM",
-    en: { title: "What I run", body: "The delivery platform for the company's internal applications. Everything is defined as code in Git.", steps: [
-      [0.05, "The pipeline: from a developer's push to a scanned image"], [0.25, "Three Kubernetes clusters: development, staging, production"],
-      [0.45, "The production databases, their replication and backups"], [0.62, "A disaster recovery site on AWS"], [0.78, "The SIEM that watches all of it"]] },
-    id: { title: "Yang saya pegang", body: "Platform delivery untuk aplikasi internal perusahaan. Seluruhnya didefinisikan sebagai kode di Git.", steps: [
-      [0.05, "Pipeline: dari push developer sampai image yang sudah dipindai"], [0.25, "Tiga cluster Kubernetes: development, staging, production"],
-      [0.45, "Database production, replikasi dan backup-nya"], [0.62, "Site disaster recovery di AWS"], [0.78, "SIEM yang mengawasi semuanya"]] } },
+  { key: "overview", seconds: 50, tools: "GitLab CI · Harbor · ArgoCD · Kubernetes · Terraform · OpenBao · PostgreSQL · SQL Server · Elastic SIEM",
+    en: { title: "What I run", body: "The delivery platform for the company's internal applications, part by part.", steps: [
+      [0.02, "The pipeline. Every push is tested, scanned for secrets and vulnerable dependencies, then built into an image."],
+      [0.13, "GitOps. The image tag is committed to Git, and ArgoCD makes the cluster match it."],
+      [0.24, "Three Kubernetes clusters: development, staging and production."],
+      [0.35, "Terraform. A new application is onboarded from one catalog file."],
+      [0.46, "Secrets. They live in OpenBao and reach the pods through External Secrets."],
+      [0.57, "Databases. PostgreSQL and SQL Server in production, with replication and daily backups."],
+      [0.68, "Disaster recovery. A second site on AWS: EKS, ECR and a database standby."],
+      [0.79, "Security monitoring. An Elastic SIEM with 85 detection rules and automated triage."],
+      [0.9, "All of it is code in Git, so every change is reviewed and can be rolled back."]] },
+    id: { title: "Yang saya pegang", body: "Platform delivery untuk aplikasi internal perusahaan, bagian demi bagian.", steps: [
+      [0.02, "Pipeline. Setiap push diuji, dipindai dari secret dan dependency yang rentan, lalu dibangun menjadi image."],
+      [0.13, "GitOps. Tag image di-commit ke Git, dan ArgoCD menyamakan cluster dengan isinya."],
+      [0.24, "Tiga cluster Kubernetes: development, staging dan production."],
+      [0.35, "Terraform. Aplikasi baru di-onboard dari satu file katalog."],
+      [0.46, "Secret. Disimpan di OpenBao dan sampai ke pod lewat External Secrets."],
+      [0.57, "Database. PostgreSQL dan SQL Server di production, dengan replikasi dan backup harian."],
+      [0.68, "Disaster recovery. Site kedua di AWS: EKS, ECR dan standby database."],
+      [0.79, "Pemantauan keamanan. Elastic SIEM dengan 85 rule deteksi dan triage otomatis."],
+      [0.9, "Semuanya berupa kode di Git, jadi setiap perubahan direview dan bisa di-rollback."]] } },
 
   { key: "onboard", seconds: 18, tools: "Terraform · GitLab · Harbor · SonarQube · OpenBao · PostgreSQL",
     en: { title: "A new application starts as one file", body: "It used to be about twelve manual steps. Now it is one merge request.", steps: [
